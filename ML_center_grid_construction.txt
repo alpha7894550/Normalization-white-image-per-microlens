@@ -1,0 +1,100 @@
+void MicroLensGrid::createGrid(bool doRotationOnGrid)
+{
+    // defining lens grid
+    // we allow micro lens centers to be outside the sensor region
+    float xImMin = -imCenter[0] - offset[0] - lensDiameter / 2.0f;
+    float xImMax =  imCenter[0] - offset[0] + lensDiameter / 2.0f;
+
+    float yImMin = -imCenter[1] - offset[1] - lensDiameter / 2.0f;
+    float yImMax =  imCenter[1] - offset[1] + lensDiameter / 2.0f;
+
+    // float xImMin = -imCenter[0]-offset[0]+lensDiameter/2.0f+1.0f;
+    // float xImMax =  imCenter[0]-offset[0]-lensDiameter/2.0f-1.0f;
+
+    // float yImMin = -imCenter[1]-offset[1]+lensDiameter/2.0f+1.0f;
+    // float yImMax =  imCenter[1]-offset[1]-lensDiameter/2.0f-1.0f;
+
+    // lens grid margins
+    // grid 1
+    int xLensMinGrid1 = static_cast<int>(ceil(xImMin / lensDiameter));
+    int xLensMaxGrid1 = static_cast<int>(xImMax / lensDiameter);
+
+    int yLensMinGrid1 = static_cast<int>(ceil(yImMin / (2.0f * lensBaseY[1] * lensDiameter)));
+    int yLensMaxGrid1 = static_cast<int>(yImMax / (2.0f * lensBaseY[1] * lensDiameter));
+
+    // grid 2
+    int xLensMinGrid2 = static_cast<int>(ceil(xImMin / lensDiameter - lensBaseY[0] - 1.0f));
+    int xLensMaxGrid2 = static_cast<int>(xImMax / lensDiameter - lensBaseY[0] - 1.0f);
+
+    int yLensMinGrid2 = static_cast<int>(ceil(yImMin / (2.0f * lensBaseY[1] * lensDiameter) - 0.5f));
+    int yLensMaxGrid2 = static_cast<int>(yImMax / (2.0f * lensBaseY[1] * lensDiameter) - 0.5f);
+
+    nMicroLenses  = (xLensMaxGrid1 - xLensMinGrid1 + 1) * (yLensMaxGrid1 - yLensMinGrid1 + 1);
+    nMicroLenses += (xLensMaxGrid2 - xLensMinGrid2 + 1) * (yLensMaxGrid2 - yLensMinGrid2 + 1);
+
+    mlLensList.resize(nMicroLenses);
+
+    int          lensId = 0;
+    unsigned int subGrid, subGridCoorX, subGridCorrY; // (unused but kept)
+    int          lensType;
+    float        centerX, centerY;
+    float        centerXTmp, centerYTmp;
+    float        cosAlpha, sinAlpha;
+
+    if (doRotationOnGrid) {
+        cosAlpha = cos(this->rotation);
+        sinAlpha = sin(this->rotation);
+    }
+
+    // ----- grid 1 -----
+    for (int x = xLensMinGrid1; x <= xLensMaxGrid1; ++x)
+    {
+        lensType = x % 3;
+        if (lensType < 0) lensType += 3;
+
+        if (doRotationOnGrid) {
+            centerXTmp = static_cast<float>(x) * lensDiameter;
+        } else {
+            centerX = offsetOpenCV[0] + static_cast<float>(x) * lensDiameter;
+        }
+
+        for (int y = yLensMinGrid1; y <= yLensMaxGrid1; ++y, ++lensId)
+        {
+            if (doRotationOnGrid) {
+                centerYTmp = static_cast<float>(y) * lensDiameter * 2.0f * lensBaseY[1];
+                centerX    = offsetOpenCV[0] + (centerXTmp * cosAlpha - centerYTmp * sinAlpha);
+                centerY    = offsetOpenCV[1] - (centerXTmp * sinAlpha + centerYTmp * cosAlpha);
+            } else {
+                centerY = offsetOpenCV[1] - static_cast<float>(y) * lensDiameter * 2.0f * lensBaseY[1];
+            }
+
+            mlLensList[lensId] = new MicroLens(lensId, static_cast<unsigned int>(lensType), centerX, centerY);
+        }
+    }
+
+    // ----- grid 2 -----
+    for (int x = xLensMinGrid2; x <= xLensMaxGrid2; ++x)
+    {
+        lensType = x % 3;
+        if (lensType < 0) lensType += 3;
+
+        if (doRotationOnGrid) {
+            centerXTmp = (static_cast<float>(x) + 1.0f + lensBaseY[0]) * lensDiameter;
+        } else {
+            centerX = offsetOpenCV[0] + (static_cast<float>(x) + 1.0f + lensBaseY[0]) * lensDiameter;
+        }
+
+        for (int y = yLensMinGrid2; y <= yLensMaxGrid2; ++y, ++lensId)
+        {
+            if (doRotationOnGrid) {
+                centerYTmp = ((static_cast<float>(y) * 2.0f + 1.0f) * lensBaseY[1]) * lensDiameter;
+                centerX    = offsetOpenCV[0] + (centerXTmp * cosAlpha - centerYTmp * sinAlpha);
+                centerY    = offsetOpenCV[1] - (centerXTmp * sinAlpha + centerYTmp * cosAlpha);
+            } else {
+                centerY = offsetOpenCV[1] - ((static_cast<float>(y) * 2.0f + 1.0f) * lensBaseY[1]) * lensDiameter;
+            }
+
+            mlLensList[lensId] = new MicroLens(lensId, static_cast<unsigned int>(lensType), centerX, centerY);
+        }
+    }
+}
